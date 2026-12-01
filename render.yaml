@@ -20,7 +20,7 @@ services:
       - key: NEXUS_VISION_MODEL
         value: gpt-5-nano
       - key: NEXUS_EXTRACTION_MODEL
-        value: nova-micro
+        value: gpt-5-nano
       - key: NEXUS_TRANSLATION_MODEL
         value: nova-micro
       - key: NEXUS_TRANSCRIPTION_MODEL

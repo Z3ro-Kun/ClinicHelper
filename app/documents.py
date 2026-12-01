@@ -153,8 +153,10 @@ def extract(source, document_id):
         'document_id, medicines, follow_up, warning_signs, unreadable_regions, care_instructions, unrecognized_items. '
         'ALWAYS include every root key, using [] when unstated. '
         'Each medicine has name, dose, frequency, duration ({value, status, sources}; unknown values use null with status "missing" or "unreadable"). '
+        'Every entry in follow_up, warning_signs, and unrecognized_items MUST be an object {"value":"...","status":"present","sources":[...]}, NEVER a plain string. '
         'Symptoms/diagnoses belong in unrecognized_items; warning_signs is only explicit return-now advice; '
-        'care_instructions categories: diet, activity, environment, monitoring, wound_care, device_use, hydration, sleep, lifestyle, other. '
+        'care_instructions items are {"category":"...","instruction":{"value":"...","status":"present","sources":[...]}} with categories: '
+        'diet, activity, environment, monitoring, wound_care, device_use, hydration, sleep, lifestyle, other. '
         f'Every source document_id must equal "{document_id}". {modality_rule} '
         'Output shape example: ' + json.dumps(example, separators=(',', ':'))
     )
