@@ -430,3 +430,16 @@ def test_interaction_lookup_table_timetable_and_coordinator_reissue(monkeypatch,
     assert len(new_token) == 6 and new_token != old_token
     assert _client().post('/family/auth', json={'case_id': case_id, 'access_code': old_token}).status_code == 403
     assert _client().post('/family/auth', json={'case_id': case_id, 'access_code': new_token}).status_code == 200
+
+
+def test_single_doc_present_medicine_field_auto_accepted_without_clarification():
+    from app.reconciliation import reconcile
+    data = sample()
+    # Summary omits duration; prescription states 30 days (no conflict).
+    data['prescription']['medicines'][0]['duration'] = {
+        'value': '30 days', 'status': 'present', 'sources': [{'document_id': 'slip', 'line': 1}],
+    }
+    flags = reconcile(CaseInput.model_validate(data))
+    dur_flag = next(f for f in flags if f['path'] == 'summary.medicines.0.duration')
+    assert dur_flag['status'] == 'resolved'
+    assert dur_flag['decision']['value'] == '30 days'

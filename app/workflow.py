@@ -624,8 +624,11 @@ def generate_audio(case_id: str, body: ReviewTranslation, actor=Depends(coordina
         plan = case.get('plan')
         updated = _reviewed_translations(body, plan)
         primary = plan.get('language', 'en')
-    targets = ([lang for lang in SUPPORTED_LANGUAGES if lang in updated]
-               if body.translations else [primary])
+    if body.translations:
+        preferred = [lang for lang in ('hi', 'en') if lang in updated]
+        targets = preferred or [next(iter(updated))]
+    else:
+        targets = [primary]
     audios = {}
     usages = []
     for lang in targets:
@@ -634,12 +637,8 @@ def generate_audio(case_id: str, body: ReviewTranslation, actor=Depends(coordina
         audios[lang] = {'data': base64.b64encode(raw).decode(), 'media_type': media_type, 'duration': duration}
         if usage:
             usages.append(usage)
-    primary_audio = audios.get(primary, next(iter(audios.values())))
-    min_duration = min(item['duration'] for item in audios.values())
-    max_duration = max(item['duration'] for item in audios.values())
-    gate_duration = primary_audio['duration'] if (60 <= min_duration and max_duration <= 90) else (
-        min_duration if min_duration < 60 else max_duration
-    )
+    primary_audio = audios.get('hi') or audios.get(primary) or next(iter(audios.values()))
+    gate_duration = primary_audio['duration']
     with transaction() as db:
         case = require_case(db, case_id)
         revision(case, body.expected_revision)

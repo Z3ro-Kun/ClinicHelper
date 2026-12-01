@@ -29,18 +29,41 @@ function medicineContext(flag){
   const fieldLabel=fieldNames[bits[3]]||bits[3];
   return {docLabel:docLabelForId(bits[0])||'Document',medName,fieldLabel,med};
 }
+function hasContent(value){
+  if(value==null)return false;
+  if(Array.isArray(value))return value.length>0;
+  if(typeof value==='string')return Boolean(value.trim());
+  if(value.instruction)return hasContent(value.instruction);
+  if('status' in value)return value.status==='present'&&Boolean(value.value&&value.value.trim());
+  if(value.name)return true;
+  return true;
+}
 function flagTitle(flag){
   if(flag.kind==='prescription_review')return 'Prescription needs manual review';
-  if(flag.path==='follow_up')return 'Confirm the follow-up visit';
-  if(flag.path==='warning_signs')return 'Confirm when the family should seek urgent help';
-  if(flag.kind==='unrecognized_item')return 'Review this additional clinical note';
+  if(flag.path==='follow_up')return hasContent(flag.left)||hasContent(flag.right)?'Confirm the follow-up visit':'Confirm follow-up visit (missing in both documents)';
+  if(flag.path==='warning_signs')return hasContent(flag.left)||hasContent(flag.right)?'Confirm when to seek urgent help':'Confirm warning signs (missing in both documents)';
+  if(flag.kind==='unrecognized_item'){
+    const own=docLabelForId(flag.path.split('.')[0]);
+    return own?`Confirm clinical note (${own})`:'Confirm this clinical note';
+  }
+  if(flag.kind==='care_instruction_review'){
+    const own=docLabelForId(flag.path.split('.')[0]);
+    const cat=(flag.left?.category||'care').replaceAll('_',' ');
+    return `Confirm ${cat} instruction${own?` (${own})`:''}`;
+  }
+  if(flag.path.startsWith('care_instructions.')){
+    const cat=flag.path.split('.')[1].replaceAll('_',' ');
+    if(flag.kind==='instruction_difference')return `Compare ${cat} instructions (documents differ)`;
+    const onlyIn=hasContent(flag.left)?'Discharge summary':hasContent(flag.right)?'Prescription':'';
+    return onlyIn?`Confirm ${cat} instruction (from ${onlyIn})`:`Confirm ${cat} instruction`;
+  }
   if(flag.kind==='unreadable')return 'Writing could not be read reliably';
   if(flag.path.startsWith('medicines.'))return `Check ${flag.path.split('.').slice(1).map(part=>fieldNames[part]||part).join(' — ')}`;
   const ctx=medicineContext(flag);
   if(ctx)return `Check ${ctx.medName} — ${ctx.fieldLabel} (${ctx.docLabel})`;
   const bits=flag.path.split('.');
   if(bits.includes('medicines'))return `Check ${fieldNames[bits.at(-1)]||'medicine entry'}`;
-  return flag.kind==='conflict'?'The documents disagree':'Check this care instruction';
+  return flag.kind==='conflict'?'The documents disagree':'Confirm this care instruction';
 }
 function showFlag(card,flag){
   card.append(el('h3',flagTitle(flag)),el('p',flag.status==='resolved'?'Reviewed':flag.status==='escalated'?'Waiting for clarification':'Needs your review'));

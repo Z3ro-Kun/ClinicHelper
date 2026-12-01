@@ -12,7 +12,7 @@ services:
       - key: TRUST_PROXY
         value: "true"
       - key: TTS_ENABLED
-        value: "true"
+        value: "false"
       - key: CHAT_TTS_ENABLED
         value: "true"
       - key: NEXUS_BASE_URL

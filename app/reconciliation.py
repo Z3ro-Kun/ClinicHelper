@@ -26,16 +26,6 @@ def reconcile(case: CaseInput):
                  f'{doc.document_id}.unrecognized_items.{index}', item.model_dump())
         for index, region in enumerate(doc.unreadable_regions):
             flag('unreadable', f'{doc.document_id}.regions.{index}', region.model_dump())
-        for index, med in enumerate(doc.medicines):
-            for field in ('name', 'dose', 'frequency', 'duration'):
-                item = getattr(med, field)
-                if item.status != 'present':
-                    flag(item.status, f'{doc.document_id}.medicines.{index}.{field}', item.model_dump())
-        for group in ('follow_up', 'warning_signs'):
-            for index, item in enumerate(getattr(doc, group)):
-                if item.status != 'present':
-                    flag(item.status, f'{doc.document_id}.{group}.{index}', item.model_dump())
-
     def indexed(doc):
         result = {}
         for med in doc.medicines:
@@ -49,6 +39,38 @@ def reconcile(case: CaseInput):
         return result
 
     left, right = map(indexed, documents)
+    for doc, other in ((case.summary, right), (case.prescription, left)):
+        for index, med in enumerate(doc.medicines):
+            med_key = normalize(med.name.value) if med.name.status == 'present' else ''
+            other_med = other.get(med_key) if med_key else None
+            for field in ('name', 'dose', 'frequency', 'duration'):
+                item = getattr(med, field)
+                if item.status == 'present':
+                    continue
+                other_item = getattr(other_med, field) if other_med else None
+                # If a field is merely missing in one document and clearly present in the other, accept it automatically.
+                if item.status == 'missing' and other_item and other_item.status == 'present' and other_item.value:
+                    flags.append(dict(
+                        id=str(len(flags) + 1),
+                        kind='missing',
+                        path=f'{doc.document_id}.medicines.{index}.{field}',
+                        left=item.model_dump(),
+                        right=None,
+                        status='resolved',
+                        decision={
+                            'action': 'verified_value',
+                            'value': other_item.value,
+                            'reason': 'Accepted from the other document (missing in one document only)',
+                            'evidence': f'{other_med.name.value} in other document',
+                        },
+                    ))
+                else:
+                    flag(item.status, f'{doc.document_id}.medicines.{index}.{field}', item.model_dump())
+    for doc in documents:
+        for group in ('follow_up', 'warning_signs'):
+            for index, item in enumerate(getattr(doc, group)):
+                if item.status != 'present':
+                    flag(item.status, f'{doc.document_id}.{group}.{index}', item.model_dump())
     for key in sorted(left.keys() | right.keys()):
         if key not in left or key not in right:
             flag('missing_item', f'medicines.{key}',
