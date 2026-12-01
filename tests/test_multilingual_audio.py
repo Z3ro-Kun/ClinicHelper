@@ -15,7 +15,7 @@ from app.workflow import (
     inspect_audio,
 )
 from test_sessions_ui import security_env
-from test_workflow import sample
+from test_workflow import sample, field
 
 
 def _reviewed_case(monkeypatch, tmp_path):
@@ -443,3 +443,75 @@ def test_single_doc_present_medicine_field_auto_accepted_without_clarification()
     dur_flag = next(f for f in flags if f['path'] == 'summary.medicines.0.duration')
     assert dur_flag['status'] == 'resolved'
     assert dur_flag['decision']['value'] == '30 days'
+
+
+def test_canonical_medicine_matching_prevents_omeprazole_duplicate_flags():
+    from app.reconciliation import reconcile
+    data = sample()
+    data['summary']['medicines'] = [{
+        'name': field('Omeprazole', 'summary'),
+        'dose': field('20 mg', 'summary'),
+        'frequency': field('1-0-0 before food', 'summary'),
+        'duration': field('10 days', 'summary'),
+    }]
+    data['prescription']['medicines'] = [{
+        'name': field('Cap. Omeprazole 20mg', 'slip'),
+        'dose': field('20mg', 'slip'),
+        'frequency': field('1-0-0 (before food)', 'slip'),
+        'duration': field('x 10 days', 'slip'),
+    }]
+    flags = reconcile(CaseInput.model_validate(data))
+    assert not any(f['kind'] in ('conflict', 'missing_item', 'missing') for f in flags)
+
+    # Real dosage difference MUST still trigger a conflict flag.
+    data['prescription']['medicines'][0]['dose'] = field('40mg', 'slip')
+    flags2 = reconcile(CaseInput.model_validate(data))
+    assert any(f['kind'] == 'conflict' and f['path'] == 'medicines.omeprazole.dose' for f in flags2)
+
+
+def test_single_doc_medicine_with_missing_duration_does_not_duplicate_missing_flag():
+    from app.reconciliation import reconcile
+    data = sample()
+    data['summary']['medicines'] = []
+    data['prescription']['medicines'] = [{
+        'name': field('Cap. Omeprazole 20mg', 'slip'),
+        'dose': field('20mg', 'slip'),
+        'frequency': field('1-0-0', 'slip'),
+        'duration': {'value': None, 'status': 'missing', 'sources': []},
+    }]
+    flags = reconcile(CaseInput.model_validate(data))
+    open_med_flags = [f for f in flags if 'medicines' in f['path'] and f['status'] == 'open']
+    assert len(open_med_flags) == 1
+    assert open_med_flags[0]['kind'] == 'missing_item'
+
+
+def test_extraction_cleans_harmless_empty_string_and_retries_once(monkeypatch):
+    from app import documents
+    calls = []
+    valid = {
+        'document_id': 'summary',
+        'medicines': [{
+            'name': {'value': 'Omeprazole', 'status': 'present', 'sources': [{'document_id': 'summary', 'line': 1, 'page': 1}]},
+            'dose': {'value': '20 mg', 'status': 'present', 'sources': [{'document_id': 'summary', 'line': 1}]},
+            'frequency': {'value': '1-0-0 before food', 'status': 'present', 'sources': [{'document_id': 'summary', 'line': 1}]},
+            'duration': {'value': '', 'status': 'missing', 'sources': []},
+        }],
+        'follow_up': [],
+        'warning_signs': [],
+        'unreadable_regions': [],
+        'care_instructions': [],
+        'unrecognized_items': [],
+    }
+
+    def fake_chat(variable, prompt, content):
+        calls.append(prompt)
+        if len(calls) == 1:
+            return {'document_id': 'summary', 'medicines': [], 'follow_up': ['bad plain string'],
+                    'warning_signs': [], 'unreadable_regions': []}, {}
+        return valid, {'calls': 1}
+
+    monkeypatch.setattr(documents.nexus, 'chat', fake_chat)
+    result, _ = documents.extract(documents.text_source('Omeprazole 20 mg 1-0-0 before food'), 'summary')
+    assert len(calls) == 2
+    assert result.medicines[0].duration.value is None
+    assert result.medicines[0].duration.status == 'missing'

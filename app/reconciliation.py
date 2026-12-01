@@ -1,9 +1,46 @@
 """Conservative comparisons: no model can clear a flag or approve a case."""
+import re
 from app.models import CaseInput
+
+_DOSAGE_FORMS = {
+    'tab', 'tablet', 'tablets', 'cap', 'capsule', 'capsules',
+    'syp', 'syrup', 'inj', 'injection', 'susp', 'suspension',
+    'drop', 'drops', 'cream', 'oint', 'ointment', 'gel',
+    'inhaler', 'patch', 'sol', 'solution', 'oral', 'spray',
+}
+_STRENGTH_RE = re.compile(
+    r'\b\d+(?:\.\d+)?\s*(?:mg|mcg|g|gm|ml|l|iu|%|units?)(?:\s*/\s*\d*(?:\.\d+)?\s*(?:mg|mcg|g|gm|ml|l|hr))?\b',
+    re.IGNORECASE,
+)
 
 
 def normalize(value):
     return ' '.join((value or '').casefold().split())
+
+
+def canonical_medicine_key(name):
+    """Normalize display prefixes/strengths solely to match identical medicines across summary and Rx."""
+    text = normalize(name)
+    text = _STRENGTH_RE.sub(' ', text)
+    tokens = [tok.strip('.,:;()-') for tok in text.split()]
+    while tokens and tokens[0] in _DOSAGE_FORMS:
+        tokens.pop(0)
+    while tokens and tokens[-1] in _DOSAGE_FORMS:
+        tokens.pop()
+    return ' '.join(t for t in tokens if t) or normalize(name)
+
+
+def normalize_field_value(field_name, value):
+    """Normalize punctuation and unit spacing for comparison without masking real dose/schedule differences."""
+    text = normalize(value)
+    if not text:
+        return ''
+    text = re.sub(r'(\d)\s*(mg|mcg|g|gm|ml|iu|days?|wks?|weeks?|hrs?|hours?)\b', r'\1 \2', text)
+    text = re.sub(r'\s*/\s*', '/', text)
+    text = re.sub(r'[()]', ' ', text)
+    if field_name == 'duration':
+        text = re.sub(r'^(?:x|for)\s+', '', text)
+    return ' '.join(text.split())
 
 
 def reconcile(case: CaseInput):
@@ -31,9 +68,10 @@ def reconcile(case: CaseInput):
         for med in doc.medicines:
             if med.name.status != 'present':
                 continue
-            key = normalize(med.name.value)
+            key = canonical_medicine_key(med.name.value)
             if key in result:
-                flag('duplicate', f'{doc.document_id}.medicines.{key}')
+                flag('duplicate', f'{doc.document_id}.medicines.{key}',
+                     result[key].model_dump(), med.model_dump())
             else:
                 result[key] = med
         return result
@@ -41,7 +79,7 @@ def reconcile(case: CaseInput):
     left, right = map(indexed, documents)
     for doc, other in ((case.summary, right), (case.prescription, left)):
         for index, med in enumerate(doc.medicines):
-            med_key = normalize(med.name.value) if med.name.status == 'present' else ''
+            med_key = canonical_medicine_key(med.name.value) if med.name.status == 'present' else ''
             other_med = other.get(med_key) if med_key else None
             for field in ('name', 'dose', 'frequency', 'duration'):
                 item = getattr(med, field)
@@ -64,6 +102,13 @@ def reconcile(case: CaseInput):
                             'evidence': f'{other_med.name.value} in other document',
                         },
                     ))
+                elif item.status == 'missing' and other_med is None:
+                    # Single-document medicines already raise a single missing_item flag covering the full row.
+                    continue
+                elif (item.status == 'missing' and doc is case.prescription
+                      and other_med is not None and getattr(other_med, field).status == 'missing'):
+                    # Both documents omit the same field on a matched medicine; raise one shared missing flag on summary.
+                    continue
                 else:
                     flag(item.status, f'{doc.document_id}.medicines.{index}.{field}', item.model_dump())
     for doc in documents:
@@ -79,11 +124,11 @@ def reconcile(case: CaseInput):
             continue
         for field in ('dose', 'frequency', 'duration'):
             a, b = getattr(left[key], field), getattr(right[key], field)
-            if a.status == b.status == 'present' and normalize(a.value) != normalize(b.value):
+            if a.status == b.status == 'present' and normalize_field_value(field, a.value) != normalize_field_value(field, b.value):
                 flag('conflict', f'medicines.{key}.{field}', a.model_dump(), b.model_dump())
     for group in ('follow_up', 'warning_signs'):
-        a = {normalize(f.value) for f in getattr(case.summary, group) if f.status == 'present'}
-        b = {normalize(f.value) for f in getattr(case.prescription, group) if f.status == 'present'}
+        a = {normalize_field_value(group, f.value) for f in getattr(case.summary, group) if f.status == 'present'}
+        b = {normalize_field_value(group, f.value) for f in getattr(case.prescription, group) if f.status == 'present'}
         if a != b:
             flag('review_difference', group, sorted(a), sorted(b))
         if not a and not b:

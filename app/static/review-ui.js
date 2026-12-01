@@ -9,6 +9,7 @@ function readable(value){
   if(value.instruction)return readable(value.instruction);
   if('value' in value)return value.value||(value.status==='unreadable'?'Could not read this writing':'Not recorded');
   if(value.name)return ['name','dose','frequency','duration'].map(k=>`${fieldNames[k]}: ${readable(value[k])}`).join(' | ');
+  if(value.region||value.line)return value.line?`Marked unreadable at line ${value.line}`:`Marked unreadable handwriting on image ${value.page||1}`;
   return 'Check the marked source document';
 }
 function docLabelForId(docId){
@@ -36,10 +37,12 @@ function hasContent(value){
   if(value.instruction)return hasContent(value.instruction);
   if('status' in value)return value.status==='present'&&Boolean(value.value&&value.value.trim());
   if(value.name)return true;
+  if(value.region||value.line)return false;
   return true;
 }
 function flagTitle(flag){
   if(flag.kind==='prescription_review')return 'Prescription needs manual review';
+  if(flag.kind==='duplicate')return `Duplicate medicine entry (${flag.path.split('.').at(-1)||'medicine'})`;
   if(flag.path==='follow_up')return hasContent(flag.left)||hasContent(flag.right)?'Confirm the follow-up visit':'Confirm follow-up visit (missing in both documents)';
   if(flag.path==='warning_signs')return hasContent(flag.left)||hasContent(flag.right)?'Confirm when to seek urgent help':'Confirm warning signs (missing in both documents)';
   if(flag.kind==='unrecognized_item'){

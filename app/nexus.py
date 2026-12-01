@@ -53,13 +53,29 @@ def call(path_variable, default_path, *, payload=None, files=None, data=None):
         raise HTTPException(503, 'NEXUS_BASE_URL must use HTTPS in production.')
     start = time.monotonic()
     selected = (payload or data or {}).get('model', 'unknown')
-    try:
-        response = requests.post(base + path, headers={'Authorization': 'Bearer ' + key},
-                                 json=payload, files=files, data=data, timeout=(10, 120), allow_redirects=False)
-    except requests.RequestException:
+    response = None
+    last_error = None
+    for attempt in range(3):
+        try:
+            response = requests.post(base + path, headers={'Authorization': 'Bearer ' + key},
+                                     json=payload, files=files, data=data, timeout=(10, 120), allow_redirects=False)
+            last_error = None
+            if response.status_code not in (429, 502, 503, 504) or attempt == 2:
+                break
+            retry_after = response.headers.get('Retry-After', '').strip()
+            delay = min(max(float(retry_after), 1.0), 8.0) if retry_after.replace('.', '', 1).isdigit() else 2.0 * (attempt + 1)
+        except requests.RequestException as exc:
+            last_error = exc
+            if attempt == 2:
+                from app.store import metric
+                metric('nexus:' + selected, 'connection_error', round((time.monotonic() - start) * 1000, 1))
+                raise HTTPException(502, 'Nexus connection failed. Check gateway URL and network access.') from None
+            delay = 2.0 * (attempt + 1)
+        time.sleep(delay)
+    if response is None or last_error and not (200 <= response.status_code < 300):
         from app.store import metric
         metric('nexus:' + selected, 'connection_error', round((time.monotonic() - start) * 1000, 1))
-        raise HTTPException(502, 'Nexus connection failed. Check gateway URL and network access.') from None
+        raise HTTPException(502, 'Nexus connection failed. Check gateway URL and network access.')
     if not 200 <= response.status_code < 300:
         from app.store import metric
         metric('nexus:' + selected, 'http_' + str(response.status_code), round((time.monotonic() - start) * 1000, 1))

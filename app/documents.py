@@ -121,6 +121,52 @@ def validate_sources(result, source, document_id):
     check(result.model_dump())
 
 
+def _clean_source(node):
+    if not isinstance(node, dict):
+        return
+    if node.get('line') is not None and 'page' in node:
+        node.pop('page', None)
+    region = node.get('region')
+    if isinstance(region, list) and len(region) == 4 and all(isinstance(v, (int, float)) for v in region):
+        x1, y1, x2, y2 = [float(v) for v in region]
+        if 0 <= x1 <= x2 <= 1 and 0 <= y1 <= y2 <= 1 and (x1 == x2 or y1 == y2):
+            if x1 == x2:
+                x1, x2 = max(0.0, x1 - 0.01), min(1.0, x2 + 0.01)
+                if x1 == x2:
+                    x1, x2 = 0.0, 1.0
+            if y1 == y2:
+                y1, y2 = max(0.0, y1 - 0.01), min(1.0, y2 + 0.01)
+                if y1 == y2:
+                    y1, y2 = 0.0, 1.0
+            node['region'] = [x1, y1, x2, y2]
+
+
+def _clean_extraction_payload(node):
+    """Normalize harmless formatting quirks without guessing any missing clinical values."""
+    if isinstance(node, list):
+        for item in node:
+            _clean_extraction_payload(item)
+        return
+    if not isinstance(node, dict):
+        return
+    if 'status' in node and 'value' in node:
+        status = node.get('status')
+        val = node.get('value')
+        if status in ('missing', 'unreadable') and isinstance(val, str) and not val.strip():
+            node['value'] = None
+        if status == 'missing' and 'sources' not in node:
+            node['sources'] = []
+        if status == 'present' and (not isinstance(val, str) or not val.strip()):
+            node['value'] = None
+            node['status'] = 'missing'
+            node['sources'] = []
+    if 'document_id' in node and ('line' in node or 'region' in node):
+        _clean_source(node)
+        return
+    for value in node.values():
+        _clean_extraction_payload(value)
+
+
 def extract(source, document_id):
     is_text = source['kind'] == 'text'
     location = ({'document_id': document_id, 'line': 1} if is_text
@@ -152,7 +198,9 @@ def extract(source, document_id):
         'Return a JSON object (NOT a JSON schema) with ALL root keys: '
         'document_id, medicines, follow_up, warning_signs, unreadable_regions, care_instructions, unrecognized_items. '
         'ALWAYS include every root key, using [] when unstated. '
-        'Each medicine has name, dose, frequency, duration ({value, status, sources}; unknown values use null with status "missing" or "unreadable"). '
+        'Each medicine has name, dose, frequency, duration ({value, status, sources}; unknown values use null with status "missing" or "unreadable", never ""). '
+        'For medicine name, use only the base medicine name (omit Tab./Cap./Syp. prefixes and strengths like 500mg, which belong in dose). '
+        'Keep food/schedule timing (e.g. before food) with frequency if part of the regimen. '
         'Every entry in follow_up, warning_signs, and unrecognized_items MUST be an object {"value":"...","status":"present","sources":[...]}, NEVER a plain string. '
         'Symptoms/diagnoses belong in unrecognized_items; warning_signs is only explicit return-now advice; '
         'care_instructions items are {"category":"...","instruction":{"value":"...","status":"present","sources":[...]}} with categories: '
@@ -175,16 +223,37 @@ def extract(source, document_id):
                                    'For the following document text cite line; for embedded images cite page and region.\n' + numbered)
         content += [{'type': 'image_url', 'image_url': {'url': page, 'detail': 'high'}} for page in source['pages']]
         variable = 'NEXUS_VISION_MODEL'
-    data, usage = nexus.chat(variable, prompt, content)
-    try:
-        result = Extraction.model_validate_json(json.dumps(data))
-        validate_sources(result, source, document_id)
-        moderate_text(json.dumps(result.model_dump(), ensure_ascii=False), document_id + '_extraction')
-    except ValidationError as error:
-        failures = error.errors(include_input=False, include_context=False, include_url=False)
-        details = '; '.join('.'.join(str(part) for part in item['loc']) + ': ' + item['type']
-                            for item in failures[:6])
-        raise HTTPException(502, f'{document_id} extraction failed schema validation: {details}. No automatic retry was made.') from None
-    except (ValueError, TypeError):
-        raise HTTPException(502, f'{document_id} extraction returned invalid source references. No automatic retry was made.') from None
-    return result, usage
+
+    last_exc = None
+    active_prompt = prompt
+    for attempt in range(2):
+        try:
+            data, usage = nexus.chat(variable, active_prompt, content)
+        except HTTPException as exc:
+            if exc.status_code != 502 or attempt == 1:
+                raise
+            last_exc = exc
+            active_prompt = prompt + ' Previous response was empty or invalid JSON; return only one valid JSON object matching the exact schema.'
+            continue
+        _clean_extraction_payload(data)
+        try:
+            result = Extraction.model_validate_json(json.dumps(data))
+            validate_sources(result, source, document_id)
+            moderate_text(json.dumps(result.model_dump(), ensure_ascii=False), document_id + '_extraction')
+            return result, usage
+        except ValidationError as error:
+            failures = error.errors(include_input=False, include_context=False, include_url=False)
+            details = '; '.join('.'.join(str(part) for part in item['loc']) + ': ' + item['type']
+                                for item in failures[:6])
+            last_exc = HTTPException(502, f'{document_id} extraction failed schema validation: {details}.')
+            if attempt == 0:
+                active_prompt = prompt + f' Fix previous schema error ({details}) and return a valid JSON object matching all keys and ClinicalField objects.'
+                continue
+            raise last_exc from None
+        except (ValueError, TypeError):
+            last_exc = HTTPException(502, f'{document_id} extraction returned invalid source references.')
+            if attempt == 0:
+                active_prompt = prompt + f' Fix invalid source references: ensure document_id="{document_id}" and valid line or image page/region.'
+                continue
+            raise last_exc from None
+    raise last_exc

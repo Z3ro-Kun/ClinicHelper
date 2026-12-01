@@ -9,7 +9,7 @@ const structured=el('div');summary.parentElement.before(structured);
 const detailFields=[['Symptoms','What the patient experienced'],['Diagnosis documented by the clinician','Leave blank if no diagnosis was documented'],['Medicines in the discharge record (if any)','Do not copy from the prescription just to make the documents agree'],['Follow-up date or instructions','Leave blank if not stated'],['Warning signs documented by the clinician','Leave blank if not stated'],['Diet, activity and other instructions','Leave blank if not stated']].map(([label,hint])=>{const field=input(structured,label,'textarea');field.placeholder=hint;return [label,field];});
 const extractPrevious=$('extract').onclick;$('extract').onclick=()=>{summary.value=detailFields.filter(([,field])=>field.value.trim()).map(([label,field])=>`${label}: ${field.value.trim()}`).join('\n');extractPrevious();};
 const previousShow=show;show=async function(data){const position=window.scrollY,oldStage=activeStage,oldCase=current?.id;await previousShow(data);$('case-status').textContent=`${current.input.patient_alias} | Case ID: ${current.id}`;for(const label of $('clinical-editor').querySelectorAll('label'))if(label.textContent.startsWith('Why did you make')){label.querySelector('input').value='Coordinator corrected the saved source information';label.hidden=true;}
-  const singleFlags=(current.flags||[]).filter(f=>{if(f.status==='resolved'||f.kind==='unreadable'||f.kind==='prescription_review'||f.kind==='conflict'||f.kind==='instruction_difference')return false;const l=hasContent(f.left),r=hasContent(f.right);return (l!==r)||(l&&r&&JSON.stringify(f.left)===JSON.stringify(f.right));});
+  const singleFlags=(current.flags||[]).filter(f=>{if(f.status==='resolved'||f.kind==='unreadable'||f.kind==='prescription_review'||f.kind==='conflict'||f.kind==='instruction_difference'||f.kind==='duplicate')return false;const l=hasContent(f.left),r=hasContent(f.right);return (l!==r)||(l&&r&&JSON.stringify(f.left)===JSON.stringify(f.right));});
   const oldBulk=$('bulk-accept-btn');if(oldBulk)oldBulk.remove();
   if(singleFlags.length){const bulk=el('button',`Accept ${singleFlags.length} non-conflicting item(s)`);bulk.id='bulk-accept-btn';bulk.className='secondary';bulk.onclick=()=>run(async()=>{let latest=current;for(const f of singleFlags){const val=hasContent(f.left)?readable(f.left):readable(f.right);latest=await api(`/cases/${latest.id}/flags/${f.id}/resolve`,{expected_revision:latest.revision,action:'verified_value',value:val,reason:'Coordinator accepted non-conflicting single-document information',evidence:`Coordinator review of saved case evidence: ${f.path}`});}await show(latest);},$('review-error'));$('flags').before(bulk);}
   const next=activeStage==='details'?'review':activeStage;switchStage(next);if(oldStage===next&&oldCase===current.id)requestAnimationFrame(()=>window.scrollTo({top:position,behavior:'instant'}));};
@@ -20,18 +20,34 @@ function singleSidedValue(flag){
   if(!hasL&&hasR)return readable(flag.right);
   return null;
 }
+function missingTargetLabel(flag){
+  const ctx=medicineContext(flag);
+  if(ctx)return `${ctx.medName} (${ctx.fieldLabel.toLowerCase()})`;
+  if(flag.path==='follow_up')return 'follow-up visit instructions';
+  if(flag.path==='warning_signs')return 'warning signs (when to seek urgent help)';
+  return flag.path.split('.').slice(-2).join(' ').replaceAll('_',' ')||'this detail';
+}
 showFlag=function(card,flag){
   card.append(el('h3',flagTitle(flag)));
   if(flag.kind==='prescription_review'){originalFlag(card,flag);for(const label of card.querySelectorAll('label')){if(label.textContent.startsWith('Why is')){label.querySelector('input').value='Coordinator checked the prescription extraction';label.hidden=true;}if(label.textContent.startsWith('Where did')){label.querySelector('input').value='Saved prescription photograph reviewed by coordinator';label.hidden=true;}}return;}
   const hasL=hasContent(flag.left),hasR=hasContent(flag.right);
   const ctx=medicineContext(flag);
-  if(ctx){
+  const own=docLabelForId(flag.path.split('.')[0]);
+  if(flag.kind==='unreadable'){
+    card.append(el('p',`${own||'Source document'} contains writing that could not be read reliably: ${readable(flag.left)}`));
+  }else if(flag.kind==='duplicate'){
+    card.append(el('p',`${own||'Source document'} lists this medicine twice:`));
+    if(flag.left)card.append(el('p',`Entry 1: ${readable(flag.left)}`));
+    if(flag.right)card.append(el('p',`Entry 2: ${readable(flag.right)}`));
+  }else if(ctx&&!hasL&&!hasR){
+    card.append(el('p',`Neither document records ${ctx.fieldLabel.toLowerCase()} for ${ctx.medName}. Confirm none is needed, or enter it below.`));
+    if(ctx.med)card.append(el('small',`Recorded medicine: ${readable(ctx.med)}`));
+  }else if(ctx){
     card.append(el('p',`${ctx.docLabel} — ${ctx.medName}: ${ctx.fieldLabel} is ${readable(flag.left)}`));
     if(ctx.med)card.append(el('small',`Recorded medicine: ${readable(ctx.med)}`));
   }else if(!hasL&&!hasR){
-    card.append(el('p','Neither the discharge summary nor the prescription mentions this. Choose "Needs correction" to enter it, or "Correct" to confirm none is needed.'));
+    card.append(el('p',`Neither document mentions ${missingTargetLabel(flag)}. Confirm none is needed, or enter it below.`));
   }else{
-    const own=docLabelForId(flag.path.split('.')[0]);
     if(own){
       card.append(el('p',`${own}: ${readable(flag.left)}`));
     }else{
@@ -40,27 +56,45 @@ showFlag=function(card,flag){
     }
   }
   if(flag.status==='resolved'){card.append(el('p','Checked and saved'+(flag.decision?.value?`: ${flag.decision.value}`:'')));return;}
-  const disagreement=hasL&&hasR&&JSON.stringify(flag.left)!==JSON.stringify(flag.right);
+  const disagreement=flag.kind==='duplicate'||(hasL&&hasR&&JSON.stringify(flag.left)!==JSON.stringify(flag.right));
   const autoValue=disagreement?null:singleSidedValue(flag);
-  const promptText=disagreement
-    ?'The two documents differ. Which value should be used?'
-    :autoValue
-      ?`Accept "${autoValue}" for the family plan?`
-      :(!hasL&&!hasR?'Confirm if this item is not applicable, or add it below:':'Is this information correct?');
+  const isUnreadable=flag.kind==='unreadable';
+  const promptText=isUnreadable
+    ?'Enter what you verified in the original document, or hold for doctor clarification:'
+    :disagreement
+      ?'The documents differ (or contain a duplicate entry). Enter the confirmed wording or clarify:'
+      :autoValue
+        ?`Accept "${autoValue}" for the family plan?`
+        :`No ${missingTargetLabel(flag)} found — confirm none is needed, or enter it:`;
   const choice=el('fieldset');choice.append(el('legend',promptText));card.append(choice);
-  const yesLabel=el('label',autoValue?'Yes, accept this':'Correct'),yes=el('input');yes.type='radio';yes.name=`confirm-${flag.id}`;yesLabel.prepend(yes);
-  const noLabel=el('label','Needs correction / clarification'),no=el('input');no.type='radio';no.name=yes.name;noLabel.prepend(no);choice.append(yesLabel,noLabel);
-  const replacement=input(card,'Corrected information (optional)','textarea');replacement.parentElement.hidden=true;
-  no.onchange=()=>replacement.parentElement.hidden=false;yes.onchange=()=>replacement.parentElement.hidden=true;
-  if(disagreement)card.append(el('p','Enter the confirmed information below; selecting Yes/Correct cannot choose between two conflicting values.'));
+  const radioName=`confirm-${flag.id}`;
+  let yes=null;
+  if(!isUnreadable&&!disagreement){
+    const yesText=autoValue?'Yes, accept this':'Confirm none stated (not applicable)';
+    const yesLabel=el('label',yesText);yes=el('input');yes.type='radio';yes.name=radioName;yesLabel.prepend(yes);choice.append(yesLabel);
+  }
+  const enterLabel=el('label',isUnreadable||disagreement?'Enter confirmed wording to use':'Enter confirmed / missing information');
+  const enter=el('input');enter.type='radio';enter.name=radioName;enterLabel.prepend(enter);choice.append(enterLabel);
+  const holdLabel=el('label','Hold case & ask treating doctor to clarify (blocks family plan release)');
+  const hold=el('input');hold.type='radio';hold.name=radioName;holdLabel.prepend(hold);choice.append(holdLabel);
+  const replacement=input(card,'Confirmed information to include in family plan (required)','textarea');
+  replacement.placeholder='Type the exact medicine/instruction/schedule you confirmed';
+  replacement.parentElement.hidden=true;
+  if(yes)yes.onchange=()=>{replacement.parentElement.hidden=true;};
+  enter.onchange=()=>{replacement.parentElement.hidden=false;};
+  hold.onchange=()=>{replacement.parentElement.hidden=true;};
   button(card,'Save check',async()=>{
-    if(!yes.checked&&!no.checked)throw Error('Choose an option first.');
-    if(yes.checked&&disagreement)throw Error('Choose Needs correction and enter the confirmed information.');
-    if(yes.checked&&flag.kind==='unreadable')throw Error('This writing needs clarification. Enter a verified correction or leave it pending.');
-    const supplied=autoValue;
-    const correction=no.checked?replacement.value.trim():'';
-    const action=correction?'verified_value':no.checked?'escalate':supplied?'verified_value':'verified_absent';
-    await show(await api(`/cases/${current.id}/flags/${flag.id}/resolve`,{expected_revision:current.revision,action,value:action==='verified_value'?(correction||supplied):null,reason:correction?'Coordinator corrected the displayed information':no.checked?'Coordinator requested clarification':'Coordinator confirmed the displayed information',evidence:`Coordinator review of saved case evidence: ${flag.path}`}));
+    if(!(yes?.checked)&&!enter.checked&&!hold.checked)throw Error('Choose one option above first.');
+    if(enter.checked&&!replacement.value.trim())throw Error('Type the confirmed information in the box above, or select "Confirm none stated" / "Hold case".');
+    const correction=enter.checked?replacement.value.trim():'';
+    const action=hold.checked?'escalate':correction?'verified_value':autoValue?'verified_value':'verified_absent';
+    await show(await api(`/cases/${current.id}/flags/${flag.id}/resolve`,{
+      expected_revision:current.revision,
+      action,
+      value:action==='verified_value'?(correction||autoValue):null,
+      reason:correction?'Coordinator entered confirmed clinical information':hold.checked?'Coordinator requested doctor clarification':'Coordinator confirmed the displayed status',
+      evidence:`Coordinator review of saved case evidence: ${flag.path}`
+    }));
   });
 };
 const suggestions=el('div');$('plan-lines').before(suggestions);
