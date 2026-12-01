@@ -55,11 +55,28 @@ def _release_multilingual_case(monkeypatch, tmp_path):
         'audio_script': 'ఇది మీ ఆమోదించబడిన సంరక్షణ ప్రణాళిక.',
     }
 
+    mr = {
+        'lines': ['जेवणानंतर एक गोळी घ्या'],
+        'questions': [['गोळी केव्हा घ्यायची?']],
+        'audio_script': 'ही तुमची मंजूर उपचार योजना आहे.',
+    }
+    ta = {
+        'lines': ['உணவுக்குப் பின் ஒரு மாத்திரை எடுத்துக்கொள்ளுங்கள்'],
+        'questions': [['மாத்திரை எப்போது எடுக்க வேண்டும்?']],
+        'audio_script': 'இது உங்கள் அங்கீகரிக்கப்பட்ட பராமரிப்புத் திட்டம்.',
+    }
+
     def fake_chat(variable, system, content):
+        if 'keyed by language code' in system:
+            return {'hi': hi, 'te': te, 'mr': mr, 'ta': ta}, {'usage': {'total_tokens': 45}}
         if 'Hindi' in system:
             return hi, {'usage': {'total_tokens': 15}}
         if 'Telugu' in system:
             return te, {'usage': {'total_tokens': 15}}
+        if 'Marathi' in system:
+            return mr, {'usage': {'total_tokens': 15}}
+        if 'Tamil' in system:
+            return ta, {'usage': {'total_tokens': 15}}
         raise AssertionError(f'Unexpected translation prompt: {system}')
 
     monkeypatch.setattr(nexus, 'chat', fake_chat)
@@ -78,7 +95,7 @@ def _release_multilingual_case(monkeypatch, tmp_path):
         ),
         'coordinator:test',
     )
-    assert set(case['plan']['translations'].keys()) == {'en', 'hi', 'te'}
+    assert set(case['plan']['translations'].keys()) == {'en', 'hi', 'te', 'mr', 'ta'}
     case = review_text_plan(
         case['id'],
         ReviewTranslation(
@@ -123,10 +140,15 @@ def test_family_can_switch_between_english_hindi_and_telugu(monkeypatch, tmp_pat
     en_plan = client.get(f'/family/{case_id}/plan?language=en').json()
     hi_plan = client.get(f'/family/{case_id}/plan?language=hi').json()
     te_plan = client.get(f'/family/{case_id}/plan?language=te').json()
-    assert en_plan['available_languages'] == ['en', 'hi', 'te']
+    mr_plan = client.get(f'/family/{case_id}/plan?language=mr').json()
+    ta_plan = client.get(f'/family/{case_id}/plan?language=ta').json()
+    assert en_plan['available_languages'] == ['en', 'hi', 'te', 'mr', 'ta']
     assert en_plan['lines'] == ['Take one tablet after meals']
     assert hi_plan['lines'] == ['भोजन के बाद एक गोली लें']
     assert te_plan['lines'] == ['భోజనం తర్వాత ఒక మాత్ర వేసుకోండి']
+    assert mr_plan['lines'] == ['जेवणानंतर एक गोळी घ्या']
+    assert ta_plan['lines'] == ['உணவுக்குப் பின் ஒரு மாத்திரை எடுத்துக்கொள்ளுங்கள்']
+    assert len(en_plan['timetable']) == 1 and en_plan['timetable'][0]['medicine'] == 'Metoprolol'
 
 
 def test_auto_language_detection_for_text_and_voice_replies(monkeypatch, tmp_path):
@@ -377,3 +399,34 @@ def test_translation_handles_short_script_and_empty_questions(monkeypatch, tmp_p
     )
     assert drafted['plan']['translations']['hi']['questions'] == [[], []]
     assert drafted['plan']['translations']['te']['audio_script'] == 'విశ్రాంతి.'
+
+
+def test_interaction_lookup_table_timetable_and_coordinator_reissue(monkeypatch, tmp_path):
+    from app.interactions import INTERACTION_TABLE, lookup_interactions, build_timetable
+    assert len(INTERACTION_TABLE) >= 20
+    data = sample()
+    data['prescription']['medicines'].append({
+        'name': {'value': 'Verapamil', 'status': 'present', 'sources': [{'document_id': 'slip', 'line': 2}]},
+        'dose': {'value': '40 mg', 'status': 'present', 'sources': [{'document_id': 'slip', 'line': 2}]},
+        'frequency': {'value': 'once daily after meals', 'status': 'present', 'sources': [{'document_id': 'slip', 'line': 2}]},
+        'duration': {'value': '7 days', 'status': 'present', 'sources': [{'document_id': 'slip', 'line': 2}]},
+    })
+    interactions = lookup_interactions({'input': data, 'flags': []})
+    assert any(i['id'] == 'INT-01' and i['severity'] == 'high' for i in interactions)
+    timetable = build_timetable({'input': data, 'flags': []}, 'hi')
+    assert len(timetable) == 2
+    assert timetable[0]['medicine'] == 'Metoprolol'
+
+    case_id, old_token = _release_multilingual_case(monkeypatch, tmp_path)
+    client = _client()
+    assert client.post('/auth/login', json={'name': 'nurse', 'credential': 'safe-local-password'}).status_code == 200
+    current = client.get(f'/cases/{case_id}').json()
+    reissued = client.post(
+        f'/cases/{case_id}/access-code',
+        json={'expected_revision': current['revision'], 'confirmed': True},
+    )
+    assert reissued.status_code == 200
+    new_token = reissued.json()['family_token']
+    assert len(new_token) == 6 and new_token != old_token
+    assert _client().post('/family/auth', json={'case_id': case_id, 'access_code': old_token}).status_code == 403
+    assert _client().post('/family/auth', json={'case_id': case_id, 'access_code': new_token}).status_code == 200

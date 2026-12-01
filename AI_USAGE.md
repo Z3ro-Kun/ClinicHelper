@@ -1,14 +1,24 @@
-# AI development record
+# AI Development & Usage Record
 
-Security milestone: added application controls and tests for encryption, moderation, roles, rate limits, secure headers, metrics and retention. AI assistance initially caused the live Nexus smoke-test file (`test_nexus_models.py`) to be collected by pytest because its functions used the `test_` prefix. This attempted live network calls and exposed request diagnostics in the local test output. Corrected it by marking the module as an opt-in smoke test (`__test__ = False`); offline pytest no longer calls Nexus. This is an example of why test isolation and secret-safe error handling must be reviewed rather than assumed.
+## Tools & AI-Assisted Components
+AI coding assistants were used as development partners under human architecture review across:
+- FastAPI backend routes, Pydantic strict schemas, SQLite Fernet storage, and deterministic reconciliation (`app/main.py`, `app/models.py`, `app/reconciliation.py`, `app/store.py`, `app/interactions.py`).
+- Nexus multimodal adapters (`app/nexus.py`, `app/documents.py`), workflow state machine (`app/workflow.py`), and MedlinePlus XML retrieval (`app/references.py`).
+- Security middleware, deterministic moderation, and HttpOnly session cookies (`app/security.py`).
+- Coordinator & family mobile-friendly UIs (`app/static/`), evaluation suite (`eval/`), and pytest regression tests (`tests/`).
 
-Document/family milestone: implemented Nexus adapters with configurable paths, upload processing, coordinator corrections, translated-plan and audio approval, family tokens and question handling. Network verification failed at DNS resolution, and PDF dependency installation failed for the same environmental reason. Tests use mocked service responses and must not be represented as live Nexus success. Fixed an implementation issue where strict tuple-based image regions could reject JSON array input by using a length-validated list. Also corrected an attempted file replacement patch that was rejected before applying.
+## Runtime Usage & Cost Decisions
+- **Modality-specific prompts** in `app/documents.py` cut text-extraction prompt tokens by 33.8% on `mistral-7b-instruct` (`863 -> 571`) and prevented `gpt-5-nano` / `nova-micro` from emitting image coordinates on text inputs.
+- **Batched multilingual translation** in `app/workflow.py` reduced 4-language (`hi`/`te`/`mr`/`ta`) translation from `4` Nexus calls (`1,195` tokens, `6.36s`) to `1` call (`848` tokens, `2.93s`) — critical under the gateway's 10 requests/minute limit.
+- **TTS audio caching** stores generated MP3 bytes keyed by `language:voice` on the case/question so replays cost 0 additional API calls.
+- **Exact approved variant & deterministic schedule lookup** handles common prescription schedule queries without unnecessary LLM calls.
 
-12 November 2026: ChatGPT/Codex assisted architecture discussion and authored the initial Python backend, strict schemas, comparison logic, tests and documentation. The user required separate missing/unreadable flags, human review of illegible material, coordinator escalation for unsupported questions, and Pydantic validation.
+## AI-Generated Mistakes Identified & Corrected
+1. **Opt-in live smoke test collected by pytest (`test_nexus_models.py`)**: Early AI assistance named live Nexus smoke functions with `test_`, causing offline `pytest` runs to attempt live network calls. Fixed by adding `__test__ = False` and consolidating into `nexus_model_smoke_test.py`.
+2. **TTS assumed WAV & neural-incompatible voice (`Aditi` / `Kore` / `alloy`)**: The initial TTS route requested `response_format='wav'` and `voice='Kore'` (then `Aditi` / `alloy`). Live Nexus `polly-standard` returned raw `audio/pcm` for `wav` (crashing `wave.open`), rejected `Aditi` (`400`, neural engine mismatch), and spoke Hindi with a US-English accent under `alloy`. Corrected by switching to MP3 + pure-Python MP3 frame duration parsing (`inspect_audio`), selecting Polly neural `Kajal`, and adding phonetic Devanagari transliteration for Telugu/Tamil speech.
+3. **English Whisper prompt bias during auto-detection**: `ask_audio` originally passed full English approved-plan lines as Whisper's `prompt` even when `auto_detect=True`, causing Whisper to translate spoken Hindi into English. Corrected by passing `prompt=None` when auto-detecting language and automatically turning off `auto_detect` when a family member manually chooses a language.
+4. **Mixed text/image extraction prompt failing on text inputs**: Including image `page`/`region` examples in text-document extraction caused `gpt-5-nano` and `nova-micro` to fail `validate_sources`. Splitting the prompt by modality resolved the failure on both models.
+5. **Nested 2D `questions` list flattening during translation**: Empty `questions` arrays (`[[], []]`) caused `nova-micro` to mismatch nested array lengths on Telugu. Fixed by sending flattened non-empty questions and rebuilding nested lists in Python.
 
-Corrections identified during design:
-1. Initial architecture did not explicitly retain regions that failed extraction entirely. Added standalone unreadable_regions.
-2. Initial fallback risked ending at an instruction to ask a clinician. Added a planned tracked question queue with approved response delivery.
-3. Generic clinical defaults could invent treatment details. Required explicit null/status for unknown fields.
-
-These are design corrections, not fabricated runtime failures. Development token/cost telemetry is not available in this workspace. Record actual model usage, future errors and their fixes as implementation proceeds. No Nexus token evidence exists yet. Relevant conversation export/link can be added by the team; no URL has been invented.
+## Conversation Records
+Exported/referenced development logs are maintained locally by the team; see [AUDIT.md](AUDIT.md), [TEAM_WALKTHROUGH.md](TEAM_WALKTHROUGH.md), and [evidence/proofs.txt](evidence/proofs.txt) for chronological implementation and verification evidence.

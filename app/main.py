@@ -10,6 +10,7 @@ from pydantic import Field
 from app.models import CaseInput, Decision, StrictModel
 from app.reconciliation import reconcile
 from app.store import transaction, get, save, audit, audit_rows, delete_case, metric_summary, generate_case_id
+from app.interactions import lookup_interactions
 from app.security import (coordinator, reviewer_or_auditor, SecurityMiddleware, fingerprint,
                           create_session, read_session, SESSION_COOKIE, SESSION_SECONDS)
 from dotenv import load_dotenv
@@ -35,6 +36,7 @@ def require_case(db, case_id):
         invalidate(case)
         save(db, case)
         audit(db, case_id, 'system', 'prescription_review_required', {'reason': 'No medicines extracted'})
+    case['interactions'] = lookup_interactions(case)
     return case
 
 
@@ -104,6 +106,7 @@ def create_case(body: CaseInput, actor=Depends(coordinator)):
         case_id = generate_case_id(db, body.patient_alias)
         case = {'id': case_id, 'input': body.model_dump(), 'flags': reconcile(body),
                 'status': 'review_required', 'revision': 1, 'questions': []}
+        case['interactions'] = lookup_interactions(case)
         save(db, case)
         audit(db, case['id'], actor, 'case_created', {'revision': 1})
     return case

@@ -1,0 +1,49 @@
+services:
+  - type: web
+    name: clinichelper
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: FORCE_HTTPS
+        value: "true"
+      - key: TRUST_PROXY
+        value: "true"
+      - key: TTS_ENABLED
+        value: "true"
+      - key: CHAT_TTS_ENABLED
+        value: "true"
+      - key: NEXUS_BASE_URL
+        value: https://nexusapi.navigatelabs.ai
+      - key: NEXUS_VISION_MODEL
+        value: gpt-5-nano
+      - key: NEXUS_EXTRACTION_MODEL
+        value: nova-micro
+      - key: NEXUS_TRANSLATION_MODEL
+        value: nova-micro
+      - key: NEXUS_TRANSCRIPTION_MODEL
+        value: whisper-1
+      - key: NEXUS_TTS_MODEL
+        value: polly-standard
+      - key: NEXUS_TTS_VOICE
+        value: Kajal
+      - key: NEXUS_TTS_FORMAT
+        value: mp3
+      - key: COORDINATOR_USERNAME
+        value: coordinator
+      - key: NEXUS_API_KEY
+        sync: false
+      - key: COORDINATOR_TOKEN
+        sync: false
+      - key: AUDITOR_TOKEN
+        sync: false
+      - key: COORDINATOR_PASSWORD
+        sync: false
+      - key: SESSION_SECRET
+        sync: false
+      - key: DATABASE_ENCRYPTION_KEY
+        sync: false
+      - key: ALLOWED_HOSTS
+        sync: false

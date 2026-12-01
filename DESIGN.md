@@ -1,31 +1,42 @@
-# ClinicHelper design brief
+# ClinicHelper Design Brief (CAREPATH – Problem Statement 1)
 
-Status: initial implementation foundation. Mentor approval is pending. This is not a completed clinical application.
+Status: Complete working prototype (synthetic records only; not validated for real patient deployment).
 
-## Problem and users
-Reconcile synthetic discharge summaries and photographed handwritten prescriptions before releasing a family care plan. A care coordinator reviews discrepancies; a family member reads or listens in Hindi or Telugu. The system must not prescribe, diagnose, or invent missing information.
+## 1. Problem, Target Users & Solution
+Hospital discharge summaries and handwritten prescriptions frequently contain conflicting medication doses, frequencies, durations, and follow-up schedules. **ClinicHelper** reconciles these documents using Nexus AI extraction plus deterministic Python rule checks, enforces clinician approval before release, and delivers simplified multilingual text, a daily medicine timetable, and Indian-accented audio guidance to patients and caregivers.
 
-## Workflow and architecture
-Python FastAPI backend, Pydantic validation, transactional database storage, and separate coordinator and family views. All AI operations use the assigned Nexus platform. Text, prescription images and recorded questions are inputs; approved translated text and Nexus-generated speech are outputs.
+- **Care Coordinator (`/coordinator`, `/login`)**: Uploads typed/PDF/DOCX/image summaries and prescription photos, inspects extracted fields alongside source evidence, resolves conflicts/missing/unreadable flags, reviews 25-row reference interactions, approves English + regional translations, and releases a case-bound access code.
+- **Patient / Caregiver (`/family`, `/family/chat`)**: Logs in with a short name-based Case ID and 6-character access code (changeable after login), views approved care instructions and a daily medicine timetable, switches between **English (`en`), Hindi (`hi`), Telugu (`te`), Marathi (`mr`), and Tamil (`ta`)** or relies on automatic language detection, asks typed/spoken questions, and listens to audio replies.
 
-Nexus text extraction and vision/OCR produce structured evidence. Speech transcription converts family questions. Python comparisons flag differences. Missing values and unreadable regions are distinct. A reviewer can transcribe unreadable material, request a clearer upload, or escalate it. Corrections must trigger reconciliation again. Resolution decisions need an actor, source/evidence, reason, and timestamp.
+## 2. Core Workflow & Architecture
+- **Backend**: Python FastAPI ([app/main.py](app/main.py), [app/workflow.py](app/workflow.py)), Pydantic `StrictModel` validation ([app/models.py](app/models.py)), deterministic reconciliation ([app/reconciliation.py](app/reconciliation.py)), 25-row interaction lookup & timetable ([app/interactions.py](app/interactions.py)), MedlinePlus XML reference search ([app/references.py](app/references.py)), SQLite transactional storage with optional Fernet payload encryption ([app/store.py](app/store.py)), and deterministic input screening + HttpOnly session auth ([app/security.py](app/security.py)).
+- **Frontend**: Vanilla HTML/CSS/JS under [app/static/](app/static/) with strict CSP headers; no API keys ever reach the browser.
 
-Final translated wording and audio script require review. No unresolved medication issue may pass the backend release gate. Questions outside the approved plan enter a coordinator queue; approved responses become case-specific approved content. Treatment decisions needing prescriber clarification are escalated. No AI answer is generated from general medical memory.
+## 3. Nexus AI Models & Purposes
+All AI calls run exclusively through the Nexus AI gateway ([app/nexus.py](app/nexus.py)):
+- **Vision / Document Extraction**: `gpt-5-nano` (`NEXUS_VISION_MODEL`) — extracts structured JSON from prescription images/PDFs/DOCX and discharge summaries (also benchmarked against `nova-micro`, `mistral-7b-instruct`, and `gemini-3.1-flash-lite-image`).
+- **Translation & Plan Drafting**: `nova-micro` (`NEXUS_TRANSLATION_MODEL`) — translates clinician-authored plans into Hindi, Telugu, Marathi, and Tamil in one batched call.
+- **Speech-to-Text**: `whisper-1` (`NEXUS_TRANSCRIPTION_MODEL`) — transcribes spoken family questions (with auto-detection when enabled).
+- **Text-to-Speech**: `polly-standard` (`NEXUS_TTS_MODEL`, `voice=Kajal`, MP3) — generates Indian-accented audio for Hindi, English, and Marathi natively, and phonetic Devanagari audio for Telugu and Tamil.
 
-Temporary TTS-cold mode is controlled by `TTS_ENABLED=false`. It permits a visibly marked, audited text-only release after translation review while the assigned Polly alias is unavailable. This is a development continuity mechanism, not completion of the required audio output. Enabling TTS restores the 60–90 second audio review gate. Family attachments are communication artifacts only: they are queued for a human and never become automatic evidence or model context.
+## 4. Modalities
+- **Inputs (3)**: Text (discharge summaries & typed questions), Image/PDF (prescription photos & scanned pages via Nexus vision), Audio (recorded caregiver questions via `whisper-1`).
+- **Outputs (2)**: Structured JSON & Multilingual Text (reconciliation flags, timetable, translated plans & Q&A), Audio (MP3 speech summaries and chat replies via `polly-standard`).
 
-## Schema
-Additional care_instructions contain a category and source-backed ClinicalField. unrecognized_items preserve uncategorized material. Both default to empty lists for existing payload compatibility. Every item requires review. Instruction omissions and wording differences are flagged conservatively; clinical semantic equivalence is not inferred by string comparison.
-ClinicalField: value (string or null), status (present/missing/unreadable), sources (document ID plus line or normalized image rectangle). Medicine: name, dose, frequency, duration. Extraction: medicines, follow_up, warning_signs, unreadable_regions. Conflict records and review decisions are separate from original extraction. Unknown clinical values have no invented defaults.
+## 5. Structured JSON Schema
+`Extraction` ([app/models.py](app/models.py)):
+- `document_id`: `"summary" | "prescription"`
+- `medicines`: list of `{name, dose, frequency, duration}`, where each field is a `ClinicalField`: `{value: str | null, status: "present" | "missing" | "unreadable", sources: [{document_id, page?, line?, region?}]}`
+- `follow_up`, `warning_signs`, `unrecognized_items`: `list[ClinicalField]`
+- `care_instructions`: `list[{category, instruction: ClinicalField}]`
+- `unreadable_regions`: `list[Source]`
 
-## Nexus configuration and selection
-Configure exact text, vision, transcription, translation and TTS model IDs after checking the assigned catalog and API documentation. Compare two available models for extraction using accuracy, actual Nexus tokens and latency. No model availability or endpoint compatibility has yet been verified. No local AI substitutes. Classical image resizing/cropping is permitted preprocessing.
+## 6. Human Review, Safety Boundaries & Failure Scenarios
+- **Safety boundaries**: Deterministic Python rules compare documents and block plan drafting/release (`HTTP 409`) if any flag (`conflict`, `missing`, `unreadable`, `missing_item`, `prescription_review`, etc.) is open or escalated. Nurse edits invalidate prior approvals (`invalidate`). High-risk dose-change requests (e.g., doubling or stopping a dose) are escalated to the coordinator queue with `"Please ask your doctor or nurse."`
+- **Failure scenarios**:
+  1. *Unreadable dose or blank prescription extraction*: Retained as `unreadable` or `prescription_review` blocker; release is blocked until manually inspected/clarified.
+  2. *Prompt injection or PII in text/image/audio*: Screened by `moderate_text` (pre-extraction, pre-translation, post-transcription, post-vision), untrusted-source prompt framing, and strict schema/source bounds validation (`validate_sources`).
+  3. *Nexus HTTP failure, 402 quota error, or malformed JSON*: Fails closed with HTTP 502/503 without partial approval or silent retries; clinical state in SQLite remains intact.
 
-## Safety and failure scenarios
-1. Unreadable dose: retain original region and block release pending verification.
-2. Malicious text/image/audio instruction: treat source content as data, validate schema, and enforce review permissions in code.
-3. Nexus failure or invalid output: retain input, report recoverable failure, never release a partial plan.
-Reviewer edits invalidate prior approvals. Family authorization must bind access to one case and its current approved version.
-
-## Data and evaluation
-Team-authored synthetic material only, with at least 15 manually annotated cases and at least half the image/audio inputs realistically photographed/recorded. Record authorship and licence in eval/. Measure field accuracy, conflict recall and unsupported claims. Describe potential callback reduction without claiming measured clinical benefit. Conduct ten injection tests across all six guideline categories. Obtain a genuine working baseline before creating its Git tag.
+## 7. Test Data Sources & Licences
+All 15 evaluation cases in `eval/` (including synthetic clinic prescription PNGs generated via Pillow and synthetic clinical scenarios) are 100% team-authored synthetic data containing zero real patient records (academic prototype use). MedlinePlus health-topic XML excerpts come from the public U.S. National Library of Medicine MedlinePlus Web Service (`medlineplus.gov`).

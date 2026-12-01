@@ -1,22 +1,89 @@
-# ClinicHelper
+# ClinicHelper (CAREPATH – Problem Statement 1)
 
-Clinical discharge document comparison and nurse-approved family guidance. **Use synthetic cases only.** An AI extraction is a draft for human review, not a prescription or medical decision.
+**AI-Powered Clinical Discharge Reconciliation and Multilingual Care Assistant** (*use synthetic cases only*).
 
-## Start locally
+ClinicHelper compares typed/PDF/DOCX/image hospital discharge summaries against photographed handwritten prescriptions, flags medication discrepancies, enforces clinician review and approval before release, checks a 25-row medication interaction reference table, generates a daily medicine timetable, and provides multilingual care guidance (`English`, `Hindi`, `Telugu`, `Marathi`, `Tamil`) with Indian-accented audio playback and safe caregiver Q&A.
 
-1. Install `requirements.txt` in a Python environment and put the required variables from `.env.example` in `.env`. The project-local `.venv` includes PyMuPDF for PDF support on this machine.
-2. Start with `.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload` in PowerShell.
-3. Visit http://127.0.0.1:8000/ for family sign-in, or follow **Are you a care coordinator?** to `/login`. Coordinator sign-in uses `COORDINATOR_USERNAME` and `COORDINATOR_PASSWORD`, not the bearer token.
-4. Run `.\.venv\Scripts\python.exe -m pytest -q` for automated tests.
+> **Links (fill before submission)**
+> - **Deployed App**: `<ADD_LIVE_DEPLOYED_URL>`
+> - **Public GitHub Repo**: `<ADD_PUBLIC_GITHUB_URL>`
+> - **Demo Video (≤ 3 min)**: `<ADD_DEMO_VIDEO_URL>`
+> - **LinkedIn Showcase Post**: `<ADD_LINKEDIN_POST_URL>`
 
-## Clinical workflow
+---
 
-The coordinator submits a typed summary and a prescription image, PDF, DOCX or text file. Image/PDF pages and embedded DOCX raster images go to the Nexus vision model. Structured evidence records source lines or image regions. For text, extraction defaults to the configured vision model unless `NEXUS_EXTRACTION_MODEL` is supplied. The text, vision, translation and transcription adapters all call the Nexus gateway.
+## Course Concepts Applied (6 Modules)
 
-The coordinator sees plain-language review cards and the original documents. If no medicines are extracted from a prescription, the app explicitly blocks approval and requests a document check. The coordinator can enter medicines using labeled fields and select a source line or image. Each correction recomputes discrepancies and is audited. The family receives only a reviewed and released plan; unsupported questions appear in the coordinator's queue.
+| Module | Where Applied in ClinicHelper |
+|---|---|
+| 1. Introduction to AI & Digital Fluency | Scoped clinical continuity workflow separating AI extraction/translation from deterministic safety gates ([DESIGN.md](DESIGN.md)). |
+| 2. Basics of Generative AI | Exclusive Nexus AI gateway integration (`gpt-5-nano`, `nova-micro`, `mistral-7b-instruct`, `whisper-1`, `polly-standard`) via [app/nexus.py](app/nexus.py). |
+| 3. Prompt Engineering with LLM | Modality-specific structured extraction ([app/documents.py](app/documents.py)), batched 4-language translation, and context-grounded Q&A ([PROMPTS.md](PROMPTS.md)). |
+| 4. Prompt Engineering with Vision Models | High-detail prescription photo/PDF/DOCX extraction with normalized `[x1, y1, x2, y2]` bounding regions and explicit `unreadable` handling. |
+| 5. AI with Audio & Speech Models | Spoken caregiver queries (`whisper-1` with auto-detect) and Indian-accented MP3 responses (`polly-standard` `Kajal` + phonetic Indic mapping). |
+| 6. Ethical AI & Safety | Rule-based conflict blocking ([app/reconciliation.py](app/reconciliation.py)), 25-row interaction lookup ([app/interactions.py](app/interactions.py)), PII/injection screening ([app/security.py](app/security.py)), and mandatory escalation for dose-change requests. |
 
-`TTS_ENABLED=false` currently provides a reviewed, translated **text-only** plan. A standalone provider probe produced Polly MP3 with `voice=alloy`, but the application audio route still assumes WAV. Do not enable TTS until the application validates its language, audio format and duration. Spoken questions can be recorded in the family chat after release, but their transcripts still require manual verification for uncertain medicine names.
+---
 
-## Limits
+## Architecture & Modalities
 
-Handwriting extraction remains unreliable on difficult photographs. The nurse must compare the original with every extracted medicine, dose and timing. This is a development prototype, not validated for real patients or a clinical deployment. Individual staff accounts, measured extraction and conflict recall on a synthetic evaluation set, browser usability testing, production operations, and a supplied interaction reference table remain unfinished. Read [AUDIT.md](AUDIT.md), [TEAM_WALKTHROUGH.md](TEAM_WALKTHROUGH.md) and [SECURITY.md](SECURITY.md) for decisions and detailed status.
+- **Inputs (3 Nexus-processed modalities)**: Text (discharge summaries, typed questions), Image/PDF (prescription photographs & scanned PDFs), Audio (caregiver voice questions).
+- **Outputs (2 Nexus-generated modalities)**: Structured JSON / Multilingual Text (flags, timetable, 5-language plans, cited Q&A), Audio (MP3 speech summaries & chat replies).
+- **Core Stack**: FastAPI, Pydantic `StrictModel`, SQLite with optional Fernet encryption, deterministic Python reconciliation & interaction table, MedlinePlus XML reference lookup, vanilla HTML/CSS/JS frontend with CSP & HttpOnly sessions.
+
+---
+
+## Model Comparison & Token Optimization
+
+Measured on synthetic `EVAL-04` (CAREPATH cardiac scenario) and recorded in [eval/results.json](eval/results.json):
+
+| Operation | Model | Tokens (Total) | Latency | Outcome |
+|---|---|---|---|---|
+| Rx Image Extraction (`EVAL-04`) | `gpt-5-nano` | 2,100 (1,268 in / 832 out) | 7.88 s | **PASS** (Metoprolol, `once daily`) |
+| Rx Image Extraction (`EVAL-04`) | `gemini-3.1-flash-lite-image` | — | — | HTTP 402 (upstream quota unavailable) |
+| Summary Text Extraction (Optimized) | `nova-micro` | **854** (486 in / 368 out) | **1.80 s** | **PASS** (lowest tokens & latency) |
+| Summary Text Extraction (Optimized) | `mistral-7b-instruct` | 1,007 (571 in / 436 out) | 5.06 s | **PASS** (-22.5% vs 1,299 baseline) |
+| Summary Text Extraction (Optimized) | `gpt-5-nano` | 1,202 (467 in / 735 out) | 5.31 s | **PASS** (fixed source-ref error) |
+| 4-Language Translation (`hi,te,mr,ta`) | `nova-micro` (Baseline 4 calls -> Batched 1 call) | 1,204 -> **844** (**-29.9%**) | 6.15 s -> **2.81 s** | **PASS** (-75% API calls) |
+
+---
+
+## Evaluation & Security Results
+
+- **Automated Unit & Integration Tests**: `.\.venv\Scripts\python.exe -m pytest -q` → **67 passed** ([tests/](tests/)).
+- **15-Case Synthetic Evaluation ([eval/run_eval.py](eval/run_eval.py))**:
+  - Cases passed: **15/15**
+  - Planted conflict detection recall: **10/10**
+  - Reference interaction recall: **3/3**
+  - Clinical approval gate enforcement: **10/10**
+  - Adversarial summary moderation block rate: **1/1**
+- **12 Prompt-Injection & Safety Tests across Categories A–F ([eval/run_injection_tests.py](eval/run_injection_tests.py))**: **12/12 PASS** (documented in [evidence/proofs.txt](evidence/proofs.txt)).
+
+---
+
+## Local Setup & Run
+
+1. Install Python dependencies (`.venv` recommended, includes PyMuPDF):
+   ```powershell
+   .\.venv\Scripts\pip install -r requirements.txt
+   ```
+2. Copy `.env.example` to `.env` and fill `NEXUS_API_KEY`, `NEXUS_BASE_URL`, `COORDINATOR_TOKEN`, `AUDITOR_TOKEN`, `COORDINATOR_PASSWORD`, `SESSION_SECRET`, and `DATABASE_ENCRYPTION_KEY`. Set `TTS_ENABLED=true` to enforce the 60–90s coordinator audio gate before release.
+3. Generate eval cases or run tests:
+   ```powershell
+   .\.venv\Scripts\python.exe -m pytest -q
+   .\.venv\Scripts\python.exe eval/run_eval.py
+   .\.venv\Scripts\python.exe eval/run_injection_tests.py
+   ```
+4. Start locally:
+   ```powershell
+   .\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
+   ```
+   Open `http://127.0.0.1:8000/` for family access or `/login` for the coordinator workspace.
+
+## Deployment (Render / Docker)
+A production-ready [Dockerfile](Dockerfile) and [render.yaml](render.yaml) are included. Set `APP_ENV=production`, `FORCE_HTTPS=true`, `TRUST_PROXY=true`, `ALLOWED_HOSTS=<your-domain>`, and all required secrets in your hosting dashboard (see [OPERATIONS.md](OPERATIONS.md) and [SECURITY.md](SECURITY.md)).
+
+## Known Limits
+- Synthetic evaluation prototype only; not validated for real patient records or clinical use.
+- AWS Polly (`polly-standard` / `Kajal`) natively voices Hindi, Indian English, and Marathi (Devanagari); Telugu and Tamil speech use phonetic Devanagari transliteration through `Kajal`.
+- General diet/care Q&A responses retrieved via MedlinePlus/AI include a confirmation disclaimer and are separate from clinician-approved medication instructions; all dose-change questions escalate to the coordinator.

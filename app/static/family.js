@@ -16,6 +16,7 @@ const UI={
     changeCode:'Access code',codeTitle:'Change access code',newCode:'New access code (4–64 characters)',
     confirmCode:'Confirm new access code',saveCode:'Save code',cancel:'Cancel',
     codeMismatch:'Access codes do not match.',codeSaved:'Access code updated.',
+    timetableTitle:'Daily medicine timetable',medCol:'Medicine',doseCol:'Dose',whenCol:'When',durCol:'Duration',
   },
   hi:{
     subtitle:'स्वीकृत देखभाल चैट',planEyebrow:'आपकी स्वीकृत योजना',planTitle:'देखभाल निर्देश',
@@ -30,6 +31,7 @@ const UI={
     changeCode:'एक्सेस कोड',codeTitle:'एक्सेस कोड बदलें',newCode:'नया एक्सेस कोड (4–64 अक्षर)',
     confirmCode:'नया एक्सेस कोड दोबारा लिखें',saveCode:'कोड सहेजें',cancel:'रद्द करें',
     codeMismatch:'दोनों एक्सेस कोड मेल नहीं खाते।',codeSaved:'एक्सेस कोड बदल दिया गया है।',
+    timetableTitle:'दैनिक दवा समय-सारणी',medCol:'दवा',doseCol:'खुराक',whenCol:'कब लें',durCol:'अवधि',
   },
   te:{
     subtitle:'ఆమోదించబడిన సంరక్షణ చాట్',planEyebrow:'మీ ఆమోదించబడిన ప్రణాళిక',planTitle:'సంరక్షణ సూచనలు',
@@ -44,6 +46,37 @@ const UI={
     changeCode:'యాక్సెస్ కోడ్',codeTitle:'యాక్సెస్ కోడ్ మార్చండి',newCode:'కొత్త యాక్సెస్ కోడ్ (4–64 అక్షరాలు)',
     confirmCode:'కొత్త యాక్సెస్ కోడ్ నిర్ధారించండి',saveCode:'కోడ్ సేవ్ చేయండి',cancel:'రద్దు చేయండి',
     codeMismatch:'యాక్సెస్ కోడ్‌లు సరిపోలడం లేదు.',codeSaved:'యాక్సెస్ కోడ్ నవీకరించబడింది.',
+    timetableTitle:'రోజువారీ మందుల పట్టిక',medCol:'మందు',doseCol:'మోతాదు',whenCol:'ఎప్పుడు',durCol:'ఎన్ని రోజులు',
+  },
+  mr:{
+    subtitle:'मंजूर उपचार चॅट',planEyebrow:'तुमची मंजूर योजना',planTitle:'काळजीच्या सूचना',
+    hide:'लपवा',show:'दाखवा',exit:'बाहेर पडा',autoDetect:'स्वयं भाषा ओळख',
+    placeholder:'तुमचा प्रश्न लिहा…',send:'पाठवा',refresh:'उत्तरे तपासा',
+    help:'प्रतिमा, PDF, DOCX किंवा TXT जोडा · 60 सेकंदांपर्यंत रेकॉर्ड करा',
+    greeting:'नमस्कार. येथे तुमच्या मंजूर उपचार योजनेच्या आणि तपासलेल्या माहितीच्या आधारे उत्तरे दिली जातात.',
+    pending:'तुमचा प्रश्न काळजी समन्वयकाकडे पाठवला आहे.',
+    approved:'उत्तर दिले',pendingStatus:'तपासणी प्रलंबित',
+    noAudio:'ऑडिओ सारांश तात्पुरता उपलब्ध नाही. तुमची मंजूर लिखित योजना उपलब्ध आहे.',
+    listen:'ऐका',listenPlan:'योजना ऐका',loadingAudio:'ऑडिओ लोड होत आहे…',
+    changeCode:'अ‍ॅक्सेस कोड',codeTitle:'अ‍ॅक्सेस कोड बदला',newCode:'नवीन अ‍ॅक्सेस कोड (4–64 अक्षरे)',
+    confirmCode:'नवीन अ‍ॅक्सेस कोड पुन्हा लिहा',saveCode:'कोड जतन करा',cancel:'रद्द करा',
+    codeMismatch:'अ‍ॅक्सेस कोड जुळत नाहीत.',codeSaved:'अ‍ॅक्सेस कोड बदलला आहे.',
+    timetableTitle:'दैनिक औषध वेळापत्रक',medCol:'औषध',doseCol:'मात्रा',whenCol:'केव्हा',durCol:'कालावधी',
+  },
+  ta:{
+    subtitle:'அங்கீகரிக்கப்பட்ட பராமரிப்பு உரையாடல்',planEyebrow:'உங்கள் அங்கீகரிக்கப்பட்ட திட்டம்',planTitle:'பராமரிப்பு வழிமுறைகள்',
+    hide:'மறை',show:'காட்டு',exit:'வெளியேறு',autoDetect:'தானியங்கி மொழி கண்டறிதல்',
+    placeholder:'உங்கள் கேள்வியை எழுதுங்கள்…',send:'அனுப்பு',refresh:'பதில்களைச் சரிபார்',
+    help:'படம், PDF, DOCX அல்லது TXT இணைக்கவும் · 60 வினாடிகள் வரை பதிவு செய்யவும்',
+    greeting:'வணக்கம். உங்கள் அங்கீகரிக்கப்பட்ட பராமரிப்புத் திட்டம் மற்றும் சரிபார்க்கப்பட்ட தகவலின் அடிப்படையில் மட்டுமே இங்கு பதில்கள் வழங்கப்படுகின்றன.',
+    pending:'உங்கள் கேள்வி பராமரிப்பு ஒருங்கிணைப்பாளருக்கு அனுப்பப்பட்டுள்ளது.',
+    approved:'பதிலளிக்கப்பட்டது',pendingStatus:'மதிப்பாய்வில் உள்ளது',
+    noAudio:'ஆடியோ சுருக்கம் தற்காலிகமாக இல்லை. உங்கள் எழுத்துத் திட்டம் கிடைக்கிறது.',
+    listen:'கேள்',listenPlan:'திட்டத்தைக் கேள்',loadingAudio:'ஆடியோ ஏற்றப்படுகிறது…',
+    changeCode:'அணுகல் குறியீடு',codeTitle:'அணுகல் குறியீட்டை மாற்று',newCode:'புதிய குறியீடு (4–64 எழுத்துகள்)',
+    confirmCode:'புதிய குறியீட்டை உறுதிப்படுத்து',saveCode:'சேமி',cancel:'ரத்து',
+    codeMismatch:'குறியீடுகள் பொருந்தவில்லை.',codeSaved:'அணுகல் குறியீடு மாற்றப்பட்டது.',
+    timetableTitle:'தினசரி மருந்து அட்டவணை',medCol:'மருந்து',doseCol:'அளவு',whenCol:'எப்போது',durCol:'காலம்',
   },
 };
 function copyFor(lang){return UI[lang]||UI.en;}
@@ -54,7 +87,8 @@ function applyLanguageLabels(lang){const t=copyFor(lang);$('header-subtitle').te
 async function loadAudioInto(player,audioPath,autoplay=false){const response=await request(audioPath);const url=URL.createObjectURL(await response.blob());replyAudioURLs.push(url);player.src=url;player.hidden=false;if(autoplay)player.play().catch(()=>{});}
 function bubble(text,kind,status='',audioPath='',sources=[]){const wrap=node('div','',`bubble-row ${kind}`),content=node('div','',`bubble ${kind}`);content.append(node('p',text));if(Array.isArray(sources)&&sources.length){const srcBox=node('div','','reply-sources');sources.forEach((url,i)=>{const a=node('a',`Source ${i+1}`);a.href=url;a.target='_blank';a.rel='noopener noreferrer';srcBox.append(a);});content.append(srcBox);}if(status)content.append(node('small',status));let player=null;if(kind==='assistant'&&audioPath){const controls=node('div','','reply-audio-bar');const listen=node('button',copyFor(activeLang).listen,'secondary small listen-btn');listen.type='button';player=node('audio');player.controls=true;player.hidden=true;listen.onclick=async()=>{listen.disabled=true;try{if(!player.src)await loadAudioInto(player,audioPath,true);else{player.hidden=false;player.play().catch(()=>{});}}catch(error){$('message').textContent=error.message;}finally{listen.disabled=false;}};controls.append(listen,player);content.append(controls);}wrap.append(content);$('conversation').append(wrap);return player;}
 function clearReplyURLs(){while(replyAudioURLs.length)URL.revokeObjectURL(replyAudioURLs.pop());}
-async function load(requestedLang=activeLang,autoplayQuestionId=''){const query=requestedLang?`?language=${encodeURIComponent(requestedLang)}`:'';const data=await(await request('/plan'+query)).json();activeLang=data.language||'en';$('language-select').value=activeLang;document.documentElement.lang=activeLang;applyLanguageLabels(activeLang);const t=copyFor(activeLang);$('plan-lines').replaceChildren(...data.lines.map(text=>node('p',text,'plan-line')));clearReplyURLs();$('conversation').replaceChildren();bubble(t.greeting,'assistant','',data.reply_audio_available?`/greeting/audio?language=${encodeURIComponent(activeLang)}`:'');let targetPlayer=null;data.questions.forEach(question=>{bubble(question.text,'user');const audioPath=question.reply_audio_available?`/questions/${encodeURIComponent(question.id)}/audio?language=${encodeURIComponent(activeLang)}`:'';const player=bubble(question.answer||t.pending,'assistant',question.answer?t.approved:t.pendingStatus,audioPath,question.sources||[]);if(autoplayQuestionId&&question.id===autoplayQuestionId&&player)targetPlayer=player;});planSpeakAvailable=Boolean(data.reply_audio_available);if(data.audio_available){$('audio-area').hidden=false;$('speak-plan').hidden=true;const audio=await request(`/audio?language=${encodeURIComponent(activeLang)}`);if(audioURL)URL.revokeObjectURL(audioURL);audioURL=URL.createObjectURL(await audio.blob());$('audio').src=audioURL;$('audio-note').textContent='';}else if(data.reply_audio_available){$('audio-area').hidden=true;$('audio').removeAttribute('src');$('speak-plan').hidden=false;$('audio-note').textContent='';}else{$('audio-area').hidden=true;$('speak-plan').hidden=true;$('audio-note').textContent=t.noAudio;}$('conversation').scrollTop=$('conversation').scrollHeight;if(targetPlayer){loadAudioInto(targetPlayer,`/questions/${encodeURIComponent(autoplayQuestionId)}/audio?language=${encodeURIComponent(activeLang)}`,true).catch(()=>{});}}
+function renderTimetable(rows,t){const box=$('timetable');box.replaceChildren();if(!Array.isArray(rows)||!rows.length)return;const details=node('details');details.append(node('summary',t.timetableTitle||'Daily medicine timetable'));const table=node('table','','timetable-table');const head=node('tr');for(const h of [t.medCol||'Medicine',t.doseCol||'Dose',t.whenCol||'When',t.durCol||'Duration'])head.append(node('th',h));table.append(head);for(const r of rows){const tr=node('tr');const when=[].concat(r.slots||[]).join(', ')+(r.meal_note?` (${r.meal_note})`:'');for(const val of [r.medicine,r.dose,when,r.duration])tr.append(node('td',val));table.append(tr);}details.append(table);box.append(details);}
+async function load(requestedLang=activeLang,autoplayQuestionId=''){const query=requestedLang?`?language=${encodeURIComponent(requestedLang)}`:'';const data=await(await request('/plan'+query)).json();activeLang=data.language||'en';$('language-select').value=activeLang;document.documentElement.lang=activeLang;applyLanguageLabels(activeLang);const t=copyFor(activeLang);$('plan-lines').replaceChildren(...data.lines.map(text=>node('p',text,'plan-line')));renderTimetable(data.timetable,t);clearReplyURLs();$('conversation').replaceChildren();bubble(t.greeting,'assistant','',data.reply_audio_available?`/greeting/audio?language=${encodeURIComponent(activeLang)}`:'');let targetPlayer=null;data.questions.forEach(question=>{bubble(question.text,'user');const audioPath=question.reply_audio_available?`/questions/${encodeURIComponent(question.id)}/audio?language=${encodeURIComponent(activeLang)}`:'';const player=bubble(question.answer||t.pending,'assistant',question.answer?t.approved:t.pendingStatus,audioPath,question.sources||[]);if(autoplayQuestionId&&question.id===autoplayQuestionId&&player)targetPlayer=player;});planSpeakAvailable=Boolean(data.reply_audio_available);if(data.audio_available){$('audio-area').hidden=false;$('speak-plan').hidden=true;const audio=await request(`/audio?language=${encodeURIComponent(activeLang)}`);if(audioURL)URL.revokeObjectURL(audioURL);audioURL=URL.createObjectURL(await audio.blob());$('audio').src=audioURL;$('audio-note').textContent='';}else if(data.reply_audio_available){$('audio-area').hidden=true;$('audio').removeAttribute('src');$('speak-plan').hidden=false;$('audio-note').textContent='';}else{$('audio-area').hidden=true;$('speak-plan').hidden=true;$('audio-note').textContent=t.noAudio;}$('conversation').scrollTop=$('conversation').scrollHeight;if(targetPlayer){loadAudioInto(targetPlayer,`/questions/${encodeURIComponent(autoplayQuestionId)}/audio?language=${encodeURIComponent(activeLang)}`,true).catch(()=>{});}}
 async function submit(){const text=$('question').value.trim(),file=$('attachment').files[0];if(!text&&!file)throw Error('Write a question, attach a document, or record a message.');$('send').disabled=true;$('message').textContent='Sending…';const autoDetect=$('auto-detect').checked;try{let result;if(file){const form=new FormData();form.append('attachment',file);form.append('caption',text);form.append('language',activeLang||'en');form.append('auto_detect',autoDetect?'true':'false');result=await(await request('/questions/attachment',form)).json();}else{result=await(await request('/questions',{text,language:autoDetect?'auto':(activeLang||'en'),auto_detect:autoDetect})).json();}if(autoDetect&&result.detected_language)activeLang=result.detected_language;$('question').value='';$('attachment').value='';showAttachment();await load(activeLang,result.reply_audio_available?result.id:'');$('message').textContent='';}finally{$('send').disabled=false;}}
 async function sendRecording(blob,type){const form=new FormData();form.append('audio',blob,'question.webm');const autoDetect=$('auto-detect').checked;form.append('language',autoDetect?'auto':(activeLang||'en'));form.append('auto_detect',autoDetect?'true':'false');$('message').textContent='Transcribing and sending…';const result=await(await request('/questions/audio',form)).json();if(autoDetect&&result.detected_language)activeLang=result.detected_language;await load(activeLang,result.reply_audio_available?result.id:'');$('message').textContent='';}
 function showAttachment(){const file=$('attachment').files[0];$('attachment-chip').hidden=!file;$('attachment-chip').textContent=file?`Attached: ${file.name} ×`:'';}
@@ -65,11 +99,11 @@ $('change-code-btn').onclick=()=>{$('code-error').textContent='';$('new-code').v
 $('cancel-code-btn').onclick=()=>$('code-dialog').close();
 $('code-form').onsubmit=async event=>{event.preventDefault();$('code-error').textContent='';const a=$('new-code').value.trim(),b=$('confirm-code').value.trim();if(a!==b){$('code-error').textContent=copyFor(activeLang).codeMismatch;return;}try{await request('/access-code',{new_code:a});$('code-dialog').close();$('message').textContent=copyFor(activeLang).codeSaved;}catch(error){$('code-error').textContent=error.message;}};
 $('record').onclick=async()=>{try{if(recording){recorder.stop();return;}if(!navigator.mediaDevices||!window.MediaRecorder)throw Error('Microphone recording requires HTTPS or localhost.');stream=await navigator.mediaDevices.getUserMedia({audio:true});const chunks=[];recorder=new MediaRecorder(stream);recorder.ondataavailable=event=>{if(event.data.size)chunks.push(event.data);};recorder.onstop=()=>{stream.getTracks().forEach(track=>track.stop());recording=false;$('record').textContent='●';$('record').classList.remove('recording');sendRecording(new Blob(chunks,{type:recorder.mimeType}),recorder.mimeType).catch(error=>$('message').textContent=error.message);};recorder.start();recording=true;$('record').textContent='■';$('record').classList.add('recording');$('message').textContent='Recording… tap the square to stop and send.';setTimeout(()=>{if(recording)recorder.stop();},60000);}catch(error){$('message').textContent=error.message;}};
-$('toggle-plan').onclick=()=>{const hidden=$('plan-lines').hidden;$('plan-lines').hidden=!hidden;$('audio-area').hidden=!hidden||!$('audio').src;$('toggle-plan').textContent=hidden?copyFor(activeLang).hide:copyFor(activeLang).show;};
+$('toggle-plan').onclick=()=>{const hidden=$('plan-lines').hidden;$('plan-lines').hidden=!hidden;$('timetable').hidden=!hidden;$('audio-area').hidden=!hidden||!$('audio').src;$('toggle-plan').textContent=hidden?copyFor(activeLang).hide:copyFor(activeLang).show;};
 $('family-logout').onclick=async()=>{await fetch('/family/logout',{method:'POST',credentials:'same-origin'});location.replace('/family');};
 const refreshReplies=node('button','Check for replies','secondary small');
 refreshReplies.onclick=()=>load(activeLang).catch(error=>$('message').textContent=error.message);
 document.querySelector('.plan-card').append(refreshReplies);
 const browserLang=(navigator.language||'').slice(0,2).toLowerCase();
-if(['en','hi','te'].includes(browserLang))activeLang=browserLang;
+if(['en','hi','te','mr','ta'].includes(browserLang))activeLang=browserLang;
 fetch('/family/session',{credentials:'same-origin'}).then(async response=>{if(!response.ok){location.replace('/family');return;}caseId=(await response.json()).case_id;await load(activeLang);}).catch(error=>$('message').textContent=error.message);
