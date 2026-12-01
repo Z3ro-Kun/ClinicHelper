@@ -1,0 +1,11 @@
+.env
+*.db
+*.db-*
+__pycache__/
+.pytest_cache/
+.venv/
+.idea/
+*.bak
+*.backup
+nexus_tts_test.wav
+polly_provider_test.mp3

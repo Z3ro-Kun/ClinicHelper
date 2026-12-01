@@ -8,8 +8,9 @@ class StrictModel(BaseModel):
 
 class Source(StrictModel):
     document_id: str = Field(min_length=1)
+    page: int | None = Field(default=None, ge=1)
     line: int | None = Field(default=None, ge=1)
-    region: tuple[float, float, float, float] | None = None
+    region: list[float] | None = Field(default=None, min_length=4, max_length=4)
 
     @model_validator(mode='after')
     def location_required(self):
@@ -45,12 +46,19 @@ class Medicine(StrictModel):
     duration: ClinicalField
 
 
+class CareInstruction(StrictModel):
+    category: Literal['diet', 'activity', 'environment', 'monitoring', 'wound_care', 'device_use', 'hydration', 'sleep', 'lifestyle', 'other']
+    instruction: ClinicalField
+
+
 class Extraction(StrictModel):
     document_id: str
     medicines: list[Medicine]
     follow_up: list[ClinicalField]
     warning_signs: list[ClinicalField]
     unreadable_regions: list[Source]
+    care_instructions: list[CareInstruction] = Field(default_factory=list)
+    unrecognized_items: list[ClinicalField] = Field(default_factory=list)
 
 
 class CaseInput(StrictModel):

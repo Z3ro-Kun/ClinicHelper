@@ -14,7 +14,16 @@ def reconcile(case: CaseInput):
                           left=left, right=right, status='open'))
 
     documents = [case.summary, case.prescription]
+    if not case.prescription.medicines:
+        flag('prescription_review', 'prescription.medicines')
     for doc in documents:
+        for index, item in enumerate(doc.care_instructions):
+            # Every flexible instruction requires review, even when both sources agree.
+            flag('care_instruction_review' if item.instruction.status == 'present' else item.instruction.status,
+                 f'{doc.document_id}.care_instructions.{index}', item.model_dump())
+        for index, item in enumerate(doc.unrecognized_items):
+            flag('unrecognized_item' if item.status == 'present' else item.status,
+                 f'{doc.document_id}.unrecognized_items.{index}', item.model_dump())
         for index, region in enumerate(doc.unreadable_regions):
             flag('unreadable', f'{doc.document_id}.regions.{index}', region.model_dump())
         for index, med in enumerate(doc.medicines):
@@ -57,4 +66,13 @@ def reconcile(case: CaseInput):
             flag('review_difference', group, sorted(a), sorted(b))
         if not a and not b:
             flag('missing', group)
+    categories = sorted({i.category for doc in documents for i in doc.care_instructions})
+    for category in categories:
+        groups = [[i.model_dump() for i in doc.care_instructions
+                   if i.category == category and i.instruction.status == 'present'] for doc in documents]
+        texts = [{normalize(i['instruction']['value']) for i in group} for group in groups]
+        if texts[0] != texts[1]:
+            # Different wording is not proof of a contradiction. A reviewer decides meaning.
+            flag('instruction_difference' if all(texts) else 'instruction_omission',
+                 f'care_instructions.{category}', *groups)
     return flags

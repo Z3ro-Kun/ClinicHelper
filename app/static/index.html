@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>ClinicHelper | Coordinator workspace</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+  <script src="/static/review-ui.js" defer></script>
+  <script src="/static/workflow-ui.js" defer></script>
+</head>
+<body class="app-body">
+<header class="topbar">
+  <a class="brand" href="/coordinator"><span class="brand-mark">+</span> ClinicHelper</a>
+  <div class="account"><span id="user-name">Coordinator</span><button id="logout" class="ghost small">Log out</button></div>
+</header>
+<main class="workspace">
+  <div class="page-heading">
+    <div><p class="eyebrow">CLINICAL REVIEW WORKSPACE</p><h1>Discharge continuity</h1><p>Compare evidence, resolve uncertainty, and release only clinician-approved guidance.</p></div>
+    <div class="case-loader"><label>Open an existing case<input id="case-id" placeholder="Case ID"><span id="case-error" class="field-error" role="alert"></span></label><button id="load">Open case</button></div>
+  </div>
+  <aside class="notice">Development and evaluation mode: use synthetic records only. Never upload real patient records or credentials.</aside>
+  <section class="panel intake-panel">
+    <div class="section-heading"><div><p class="step">01 · Intake</p><h2>Add discharge evidence</h2></div><span class="status-chip">Coordinator only</span></div>
+    <label>Patient alias<input id="alias" maxlength="100" placeholder="Example: Synthetic Mr. R"><span id="alias-error" class="field-error"></span></label>
+    <div class="documents">
+      <div class="upload-card"><h3>Discharge summary</h3><label>Paste summary text<textarea id="summary-text" placeholder="Paste typed discharge summary"></textarea></label><div class="or"><span>or</span></div><label class="file-picker">Upload TXT, DOCX, PDF or image<input id="summary-file" type="file" accept=".txt,.docx,.pdf,.jpg,.jpeg,.png,.webp"></label><button id="clear-summary-file" class="danger-link small" type="button" hidden>Remove file</button><span id="summary-error" class="field-error"></span></div>
+      <div class="upload-card"><h3>Prescription</h3><p class="muted">Photograph or document supplied at discharge.</p><label class="file-picker">Upload DOCX, PDF or image<input id="prescription" type="file" accept=".txt,.docx,.pdf,.jpg,.jpeg,.png,.webp"></label><button id="clear-prescription" class="danger-link small" type="button" hidden>Remove file</button><span id="prescription-error" class="field-error"></span></div>
+    </div>
+    <label class="confirmation"><input id="synthetic-confirmed" type="checkbox"> I confirm this is a synthetic case containing no real patient record.</label><span id="confirmation-error" class="field-error"></span>
+    <div class="actions"><button id="extract">Read documents and compare</button><small>Maximum 10 MB per file; PDFs up to 8 pages.</small></div><p id="intake-error" class="inline-error" role="alert"></p>
+  </section>
+  <p id="message" class="message" role="status" aria-live="polite"></p>
+  <section id="review" class="panel" hidden>
+    <div class="section-heading"><div><p class="step">02 · Reconcile</p><h2>Review queue</h2></div><button id="refresh" class="secondary">Refresh</button></div>
+    <div id="case-status" class="case-summary"></div><p id="release" class="muted"></p><p id="review-error" class="inline-error" role="alert"></p><div id="flags"></div>
+    <details><summary>View source documents</summary><div id="sources" class="source-grid"></div></details>
+    <details id="review-editor-details"><summary>Check or correct medicines and care instructions</summary><p class="muted">Compare each entry with the original. Choose where you read it. Saving corrections restarts the review checklist.</p><div id="clinical-editor"></div></details>
+    <div hidden><textarea id="correction"></textarea><input id="correction-reason"><button id="correct">Save</button></div>
+    <details><summary>Technical audit (optional)</summary><pre id="audit"></pre><pre id="usage"></pre></details>
+  </section>
+  <section id="plan-section" class="panel" hidden>
+    <div class="section-heading"><div><p class="step">03 · Approve</p><h2>Family care plan</h2></div><span id="tts-state" class="status-chip warning">Audio temporarily unavailable</span></div>
+    <p class="muted">Enter only verified instructions and their evidence. Translation remains blocked until every review item is resolved. Patients and families can switch between English, Hindi, and Telugu (with automatic language detection).</p>
+    <div id="plan-lines"></div><button id="add-line" class="secondary">Add verified instruction</button>
+    <label>Short explanation for the family, in English<textarea id="script" rows="5" placeholder="Write a short explanation using only instructions you have verified."></textarea></label><button id="translate">Translate for review</button><p id="plan-error" class="inline-error" role="alert"></p><div id="translation"></div><div id="family-access"></div>
+  </section>
+  <section id="question-section" class="panel" hidden>
+    <div class="section-heading"><div><p class="step">04 · Follow-up</p><h2>Family question queue</h2></div></div><p class="muted">Attachments and unsupported questions stay pending until a coordinator approves a response.</p><div id="questions"></div>
+  </section>
+</main>
+<footer><a href="/family" target="_blank" rel="noopener">Family access</a><span>·</span><a href="/docs">API reference</a></footer>
+</body>
+</html>

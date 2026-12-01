@@ -1,0 +1,4 @@
+'use strict';
+const form=document.getElementById('login-form'),message=document.getElementById('message');
+fetch('/auth/me',{credentials:'same-origin'}).then(r=>{if(r.ok)location.replace('/coordinator');});
+form.addEventListener('submit',async event=>{event.preventDefault();message.textContent='Signing in…';const button=form.querySelector('button');button.disabled=true;try{const response=await fetch('/auth/login',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:document.getElementById('name').value.trim(),credential:document.getElementById('credential').value})});const data=await response.json();if(!response.ok)throw Error(data.detail||'Sign-in failed.');location.replace('/coordinator');}catch(error){message.textContent=error.message;button.disabled=false;}});
