@@ -5,10 +5,10 @@
 ClinicHelper compares typed/PDF/DOCX/image hospital discharge summaries against photographed handwritten prescriptions, flags medication discrepancies, enforces clinician review and approval before release, checks a 25-row medication interaction reference table, generates a daily medicine timetable, and provides multilingual care guidance (`English`, `Hindi`, `Telugu`, `Marathi`, `Tamil`) with Indian-accented audio playback and safe caregiver Q&A.
 
 > **Links (fill before submission)**
-> - **Deployed App**: `https://clinichelper.onrender.com/`
-> - **Public GitHub Repo**: `https://github.com/Z3ro-Kun/ClinicHelper`
-> - **Demo Video**: `https://drive.google.com/file/d/1vrBJqVLOoR79X6pJiuO0Q2ulY7YBhwM-/view?usp=sharing`
-> - **LinkedIn Showcase Post**: `https://lnkd.in/p/drBqTkEJ`
+> - **Deployed App**: `[ClinicHelper](https://clinichelper.onrender.com/)`
+> - **Public GitHub Repo**: `[Github](https://github.com/Z3ro-Kun/ClinicHelper)`
+> - **Demo Video**: `[Demo Video](https://drive.google.com/file/d/1vrBJqVLOoR79X6pJiuO0Q2ulY7YBhwM-/view?usp=sharing)`
+> - **LinkedIn Showcase Post**: `[LindedIn](https://lnkd.in/p/drBqTkEJ)`
 
 ---
 
